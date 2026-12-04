@@ -1,0 +1,8 @@
+azimuth=0, elevation=0, distance=0.5, roll=0
+azimuth=-90, elevation=0, distance=0.5, roll=0
+azimuth=90, elevation=0, distance=0.5, roll=0
+azimuth=180, elevation=0, distance=0.5, roll=0
+azimuth=0, elevation=45, distance=0.75, roll=0
+azimuth=0, elevation=-30, distance=0.5, roll=0
+azimuth=45, elevation=30, distance=0.75, roll=10
+neutral expression, portrait, face focus, centered face, close-up, white background, azimuth=0, elevation=0, distance=0.15, roll=0

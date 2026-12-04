@@ -1,0 +1,77 @@
+{
+  "WildcardRSUnifiedCameraControl": {
+    "display_name": "RS \ud1b5\ud569 \uce74\uba54\ub77c \ucee8\ud2b8\ub864 (Wildcard)",
+    "description": "\ucc38\uc870 \ud3ec\uc988\uc5d0\ub294 \ubcd1\ud569 LoRA\ub9cc \uc801\uc6a9\ud569\ub2c8\ub2e4. \uce74\uba54\ub77c \ubaa8\ub4dc\uc5d0\uc11c\ub294 42\uac1c \ud559\uc2b5 \uc2dc\uc810\uacfc LoRA\ub97c, \ud504\ub86c\ud504\ud2b8 \ubaa8\ub4dc\uc5d0\uc11c\ub294 \uc2dc\uc810 \ud0dc\uadf8\ub97c \uc801\uc6a9\ud569\ub2c8\ub2e4.",
+    "inputs": {
+      "azimuth": {
+        "name": "\uc88c\uc6b0 \uac01\ub3c4"
+      },
+      "elevation": {
+        "name": "\uc704\uc544\ub798 \uac01\ub3c4"
+      },
+      "distance": {
+        "name": "\ucd2c\uc601 \uac70\ub9ac"
+      },
+      "roll": {
+        "name": "\uae30\uc6b8\uae30"
+      },
+      "strength": {
+        "name": "\uc2dc\uc810 \uac15\ub3c4"
+      },
+      "weighting": {
+        "name": "\uac00\uc911\uce58 \ud45c\ud604"
+      },
+      "prompt_syntax": {
+        "name": "\ud504\ub86c\ud504\ud2b8 \ubb38\ubc95"
+      },
+      "enabled": {
+        "name": "\uc0ac\uc6a9"
+      },
+      "base_prompt": {
+        "name": "\uacf5\ud1b5 \ud504\ub86c\ud504\ud2b8"
+      },
+      "scope": {
+        "name": "\uc801\uc6a9 \ubc94\uc704"
+      },
+      "random_mode": {
+        "name": "\ub79c\ub364 \uad6c\ub3c4"
+      },
+      "random_seed": {
+        "name": "\uce74\uba54\ub77c \ub79c\ub364 \uc2dc\ub4dc"
+      },
+      "layout_sync": {
+        "name": "\ub9c8\uc2a4\ud06c \ubc30\uce58 \uc5f0\ub3d9",
+        "tooltip": "perspective: \ud3c9\uba74 \uc6d0\uadfc + \uac70\ub9ac\u00b7\ud68c\uc804. \u00b190\u00b0\uc5d0\uc11c\ub294 \uc120\uc774 \ub418\ubbc0\ub85c \uac01\ub3c4\ub97c \ubc14\uafb8\uc138\uc694. \uae00\uc790 \uc0c1\uc790\ub294 \uace0\uc815."
+      },
+      "canvas_aspect": {
+        "name": "\uc0dd\uc131 \ud654\uba74 \ube44\uc728"
+      },
+      "building_pipe": {
+        "name": "building_pipe"
+      },
+      "camera_mode": {
+        "name": "\uce74\uba54\ub77c \ubaa8\ub4dc"
+      },
+      "lora_strength": {
+        "name": "LoRA \uac15\ub3c4"
+      },
+      "visible_details": {
+        "name": "\ubcf4\uc774\ub294 \ubd80\uc704 \ubb18\uc0ac"
+      },
+      "anima_lora": {
+        "name": "Anima LoRA"
+      },
+      "model": {
+        "name": "\ubaa8\ub378"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "building_pipe"
+      },
+      "3": {
+        "name": "\ubaa8\ub378"
+      }
+    }
+  }
+}

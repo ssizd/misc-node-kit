@@ -1,0 +1,77 @@
+{
+  "WildcardRSUnifiedCameraControl": {
+    "display_name": "RS \u7edf\u4e00\u76f8\u673a\u63a7\u5236 (Wildcard)",
+    "description": "\u53c2\u8003\u59ff\u52bf\u4f7f\u7528\u5408\u5e76 LoRA\uff0c\u76f8\u673a\u6a21\u5f0f\u4f7f\u7528\u8bad\u7ec3\u8fc7\u7684 42 \u4e2a\u89c6\u89d2\u4e0e LoRA\uff0c\u63d0\u793a\u8bcd\u6a21\u5f0f\u751f\u6210\u89c6\u89d2\u6807\u7b7e\u3002",
+    "inputs": {
+      "azimuth": {
+        "name": "\u6c34\u5e73\u89d2\u5ea6"
+      },
+      "elevation": {
+        "name": "\u4fef\u4ef0\u89d2\u5ea6"
+      },
+      "distance": {
+        "name": "\u62cd\u6444\u8ddd\u79bb"
+      },
+      "roll": {
+        "name": "\u503e\u659c"
+      },
+      "strength": {
+        "name": "\u89c6\u89d2\u5f3a\u5ea6"
+      },
+      "weighting": {
+        "name": "\u6743\u91cd\u683c\u5f0f"
+      },
+      "prompt_syntax": {
+        "name": "\u63d0\u793a\u8bcd\u8bed\u6cd5"
+      },
+      "enabled": {
+        "name": "\u542f\u7528"
+      },
+      "base_prompt": {
+        "name": "\u573a\u666f\u63d0\u793a\u8bcd"
+      },
+      "scope": {
+        "name": "\u5e94\u7528\u8303\u56f4"
+      },
+      "random_mode": {
+        "name": "\u968f\u673a\u6784\u56fe"
+      },
+      "random_seed": {
+        "name": "\u76f8\u673a\u968f\u673a\u79cd\u5b50"
+      },
+      "layout_sync": {
+        "name": "\u8499\u7248\u5e03\u5c40\u8054\u52a8",
+        "tooltip": "perspective\uff1a\u5e73\u9762\u900f\u89c6\uff0b\u7f29\u653e/\u65cb\u8f6c\u3002\u00b190\u00b0\u4f1a\u9000\u5316\u6210\u7ebf\uff0c\u8bf7\u8c03\u6574\u89d2\u5ea6\u3002\u6587\u672c\u6846\u56fa\u5b9a\u3002"
+      },
+      "canvas_aspect": {
+        "name": "\u8f93\u51fa\u5bbd\u9ad8\u6bd4"
+      },
+      "building_pipe": {
+        "name": "building_pipe"
+      },
+      "camera_mode": {
+        "name": "\u76f8\u673a\u6a21\u5f0f"
+      },
+      "lora_strength": {
+        "name": "LoRA \u5f3a\u5ea6"
+      },
+      "visible_details": {
+        "name": "\u63cf\u8ff0\u53ef\u89c1\u90e8\u4f4d"
+      },
+      "anima_lora": {
+        "name": "Anima LoRA"
+      },
+      "model": {
+        "name": "\u6a21\u578b"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "building_pipe"
+      },
+      "3": {
+        "name": "\u6a21\u578b"
+      }
+    }
+  }
+}
