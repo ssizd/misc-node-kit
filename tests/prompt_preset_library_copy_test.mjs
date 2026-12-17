@@ -225,3 +225,108 @@ assert.equal(JSON.parse(reloaded.serialize().widgets_values[0]).presets[1].loras
 elements(reloaded.ui).find(element => element.title === "Remove LoRA").onclick({ stopPropagation() {} });
 assert.equal(JSON.parse(reloaded.serialize().widgets_values[0]).presets[1].loras.length, 1);
 console.log("Prompt preset LoRA search and weight controls tests passed.");
+
+// Large libraries must scroll rather than making the entire node taller.
+const longLibrary = createNode(3013);
+function configureProfiles(count) {
+    const presets = Array.from({ length: count }, (_, index) => ({
+        id: `scroll-${index}`, name: `Profile ${index}`, prompt: `Prompt ${index}`,
+        pair_enabled: false, prompt_2: "",
+    }));
+    longLibrary.configure({ widgets_values: [JSON.stringify({
+        version: 2, presets, selected_id: presets[0].id, updated_at: 100,
+    })] });
+}
+configureProfiles(20);
+const cappedHeight = longLibrary.size[1];
+configureProfiles(200);
+assert.equal(longLibrary.size[1], cappedHeight, "Profile count must not increase node height beyond the list cap");
+let profileList = elements(longLibrary.ui).find(element => element.className === "ppl-list");
+assert.equal(profileList.children.length, 200, "All profiles must remain accessible");
+assert.ok(parseFloat(profileList.style.height) <= 208);
+profileList.scrollTop = 300;
+profileList.children[15].onclick({ stopPropagation() {} });
+profileList = elements(longLibrary.ui).find(element => element.className === "ppl-list");
+assert.equal(profileList.scrollTop, 300, "Selecting a profile must preserve the list scroll position");
+assert.equal(JSON.parse(longLibrary.serialize().widgets_values[0]).selected_id, "scroll-15");
+console.log("Prompt preset bounded list and scroll preservation tests passed.");
+
+const categorized = createNode(3014);
+categorized.configure({ widgets_values: [configuredJson] });
+const findCategory = name => elements(categorized.ui).find(element => element.className?.includes("ppl-category-tab") && element.textContent === name);
+assert.ok(findCategory("기본"), "Legacy profiles must appear in the default category");
+const categoryInput = elements(categorized.ui).find(element => element.placeholder === "새 카테고리 이름");
+assert.ok(categoryInput, "Category creation input must be available");
+categoryInput.value = "액션";
+elements(categorized.ui).find(element => element.title === "Add category").onclick({ stopPropagation() {} });
+let categoryState = JSON.parse(categorized.serialize().widgets_values[0]);
+assert.equal(categoryState.categories.length, 2);
+const actionCategory = categoryState.categories.find(category => category.name === "액션");
+assert.equal(categoryState.active_category_id, actionCategory.id);
+assert.equal(elements(categorized.ui).find(element => element.className === "ppl-list").children.length, 1);
+findCategory("기본").onclick({ stopPropagation() {} });
+assert.equal(elements(categorized.ui).find(element => element.className === "ppl-list").children.length, 2);
+assert.equal(JSON.parse(categorized.serialize().widgets_values[0]).selected_id, "two");
+const moveCategory = elements(categorized.ui).find(element => element.title === "Move selected profile to category");
+moveCategory.value = actionCategory.id;
+moveCategory.onchange();
+categoryState = JSON.parse(categorized.serialize().widgets_values[0]);
+assert.equal(categoryState.presets.find(item => item.id === "two").category_id, actionCategory.id);
+assert.equal(categoryState.presets.find(item => item.id === "two").prompt_2, "beta second");
+findCategory("액션").onclick({ stopPropagation() {} });
+assert.equal(elements(categorized.ui).find(element => element.className === "ppl-list").children.length, 2);
+const categoryClone = categorized.clone();
+assert.deepEqual(JSON.parse(categoryClone.serialize().widgets_values[0]), JSON.parse(categorized.serialize().widgets_values[0]));
+findCategory("기본").onclick({ stopPropagation() {} });
+assert.equal(elements(categorized.ui).find(element => element.className === "ppl-list").children.length, 1);
+console.log("Prompt preset category migration, creation, switching, moving and copy tests passed.");
+
+const multi = createNode(3015);
+const multiPresets = Array.from({ length: 8 }, (_, i) => ({ id: `multi-${i}`, name: `Multi ${i}`, prompt: `Text ${i}`, pair_enabled: false, prompt_2: "" }));
+multi.configure({ widgets_values: [JSON.stringify({ version: 2, presets: multiPresets, selected_id: "multi-0", updated_at: 1,
+    categories: [{ id: "category-default", name: "기본" }, { id: "target", name: "Target" }], active_category_id: "category-default" })] });
+const rows = () => elements(multi.ui).find(element => element.className === "ppl-list").children;
+const picked = () => rows().filter(row => row.dataset.selected === "true").map(row => row.dataset.id);
+const clickRow = (index, modifiers = {}) => rows()[index].onclick({ stopPropagation() {}, ...modifiers });
+clickRow(0);
+clickRow(3, { shiftKey: true });
+assert.deepEqual(picked(), ["multi-0", "multi-1", "multi-2", "multi-3"]);
+clickRow(6, { ctrlKey: true });
+assert.deepEqual(picked(), ["multi-0", "multi-1", "multi-2", "multi-3", "multi-6"]);
+clickRow(1, { ctrlKey: true });
+assert.deepEqual(picked(), ["multi-0", "multi-2", "multi-3", "multi-6"]);
+const dragData = new Map();
+const dataTransfer = { setData: (key, value) => dragData.set(key, value), getData: key => dragData.get(key) || "" };
+rows()[0].ondragstart({ stopPropagation() {}, dataTransfer });
+const targetTab = elements(multi.ui).find(element => element.dataset.categoryId === "target");
+assert.ok(targetTab.ondrop, "Category buttons must accept dragged profiles");
+targetTab.ondrop({ preventDefault() {}, stopPropagation() {}, dataTransfer });
+let multiState = JSON.parse(multi.serialize().widgets_values[0]);
+assert.deepEqual(multiState.presets.filter(item => item.category_id === "target" && item.id.startsWith("multi-")).map(item => item.id), ["multi-0", "multi-2", "multi-3", "multi-6"]);
+assert.equal(rows().length, 4);
+// Range duplicate/delete operate on the full selection, not just the editor item.
+clickRow(0);
+clickRow(1, { shiftKey: true });
+elements(multi.ui).find(element => element.title === "Duplicate the selected profile").onclick({ stopPropagation() {} });
+assert.equal(rows().length, 6);
+assert.equal(picked().length, 2);
+elements(multi.ui).find(element => element.title === "Delete the selected profile").onclick({ stopPropagation() {} });
+assert.equal(rows().length, 4);
+// Reorder selected rows together, preserving their relative order.
+clickRow(0);
+clickRow(1, { ctrlKey: true });
+rows()[0].ondragstart({ stopPropagation() {}, dataTransfer });
+rows()[3].ondrop({ preventDefault() {}, stopPropagation() {}, dataTransfer });
+assert.deepEqual(rows().map(row => row.dataset.id), ["multi-5", "multi-7", "multi-1", "multi-4"]);
+console.log("Prompt preset Shift/Ctrl selection, bulk category drop, duplicate/delete and reorder tests passed.");
+const listForMulti = () => elements(multi.ui).find(element => element.className === "ppl-list");
+listForMulti().onkeydown({ key: "a", ctrlKey: true, preventDefault() {}, stopPropagation() {} });
+assert.equal(picked().length, 4);
+listForMulti().onkeydown({ key: "Delete", preventDefault() {}, stopPropagation() {} });
+assert.equal(rows().length, 1, "Deleting every profile must leave an editable blank profile");
+assert.equal(JSON.parse(multi.serialize().widgets_values[0]).presets.filter(item => item.category_id === "target").length, 5, "Bulk deletion must not affect other categories");
+const foreignDrop = { getData: () => JSON.stringify({ owner: "another-node", ids: [rows()[0].dataset.id] }) };
+const beforeForeignDrop = multi.serialize().widgets_values[0];
+elements(multi.ui).find(element => element.dataset.categoryId === "target").ondrop({ preventDefault() {}, stopPropagation() {}, dataTransfer: foreignDrop });
+assert.equal(multi.serialize().widgets_values[0], beforeForeignDrop, "Foreign node drags must not mutate this library");
+console.log("Prompt preset select-all, last-profile deletion and foreign-drag isolation tests passed.");

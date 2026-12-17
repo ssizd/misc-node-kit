@@ -5,6 +5,9 @@ let stylesInstalled = false;
 let legacyStorageCleared = false;
 const STATE_PROPERTY = "prompt_preset_library_state";
 const LEGACY_STORAGE_PREFIX = "WildcardImageIterator.PromptPresetLibrary.";
+const MAX_PROFILE_LIST_HEIGHT = 208;
+const DEFAULT_CATEGORY_ID = "category-default";
+const categoryOf = item => item.category_id || DEFAULT_CATEGORY_ID;
 
 function clearLegacyStoredStates() {
     if (legacyStorageCleared) return;
@@ -29,6 +32,8 @@ function defaultState() {
         presets: [{ id: "preset-1", name: "Preset 1", prompt: "", pair_enabled: false, prompt_2: "" }],
         selected_id: "preset-1",
         updated_at: 0,
+        categories: [{ id: DEFAULT_CATEGORY_ID, name: "기본" }],
+        active_category_id: DEFAULT_CATEGORY_ID,
     };
 }
 
@@ -63,6 +68,7 @@ function parseState(value) {
         prompt: String(item.prompt || ""),
         pair_enabled: item.pair_enabled === true,
         prompt_2: String(item.prompt_2 || ""),
+        ...(item.category_id ? { category_id: String(item.category_id) } : {}),
         ...(Array.isArray(item.loras) ? { loras: item.loras.filter(lora => lora && typeof lora === "object").map(lora => ({ ...lora })) } : {}),
         ...(Object.hasOwn(item, "lora_enabled") || Object.hasOwn(item, "lora_name") ? {
             lora_enabled: item.lora_enabled === true,
@@ -73,10 +79,32 @@ function parseState(value) {
         } : {}),
     }));
     if (!state.presets.length) return defaultState();
+    const savedCategories = Array.isArray(state.categories) ? state.categories : [];
+    const savedDefault = savedCategories.find(category => category?.id === DEFAULT_CATEGORY_ID);
+    const seenCategories = new Set([DEFAULT_CATEGORY_ID]);
+    state.categories = [{ id: DEFAULT_CATEGORY_ID, name: "기본", ...(savedDefault?.selected_id ? { selected_id: String(savedDefault.selected_id) } : {}) }, ...savedCategories.filter(category => {
+        if (!category?.id || seenCategories.has(String(category.id))) return false;
+        seenCategories.add(String(category.id));
+        return true;
+    }).map(category => ({ id: String(category.id), name: String(category.name || "Category"), selected_id: String(category.selected_id || "") }))];
+    for (const item of state.presets) {
+        if (!seenCategories.has(categoryOf(item))) delete item.category_id;
+    }
+    if (!seenCategories.has(state.active_category_id)) state.active_category_id = DEFAULT_CATEGORY_ID;
+    for (const category of state.categories) {
+        if (!state.presets.some(item => categoryOf(item) === category.id)) {
+            state.presets.push({ id: uid(), name: "Preset 1", prompt: "", pair_enabled: false, prompt_2: "", category_id: category.id });
+        }
+    }
     if (!state.presets.some(item => item.id === state.selected_id)) {
         state.selected_id = state.presets[0].id;
     }
     state.version = 2;
+    if (categoryOf(state.presets.find(item => item.id === state.selected_id)) !== state.active_category_id) {
+        const candidates = state.presets.filter(item => categoryOf(item) === state.active_category_id);
+        const category = state.categories.find(category => category.id === state.active_category_id);
+        state.selected_id = candidates.find(item => item.id === category.selected_id)?.id || candidates[0].id;
+    }
     state.updated_at = Number.isFinite(Number(state.updated_at)) ? Number(state.updated_at) : 0;
     delete state.groups;
     delete state.output_a;
@@ -151,15 +179,23 @@ function installStyles() {
     style.textContent = `
         .ppl-root{box-sizing:border-box;width:100%;height:100%;padding:8px;display:flex;flex-direction:column;gap:7px;color:#ddd;font:12px system-ui,sans-serif;overflow:hidden}
         .ppl-toolbar{display:grid;grid-template-columns:auto auto auto;gap:5px}
+        .ppl-category-add{display:flex;gap:5px;flex:none}
+        .ppl-category-add input{min-width:0;flex:1}
+        .ppl-categories{display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px;height:62px;flex:none;overflow-y:auto;overscroll-behavior:contain}
+        .ppl-root .ppl-category-tab.active{background:#31577a;border-color:#5f8fb7;color:#fff}
+        .ppl-root .ppl-category-tab.drag-over{border-color:#d0b46a;background:#51452b}
+        .ppl-move-category{height:28px;width:100%;flex:none}
         .ppl-root input,.ppl-root select,.ppl-root textarea,.ppl-root button{box-sizing:border-box;background:#202020;color:#ddd;border:1px solid #555;border-radius:4px;font:12px system-ui,sans-serif}
         .ppl-root input{width:100%;height:28px;padding:4px 7px}
         .ppl-root input[type=checkbox]{width:16px;height:16px;margin:0}
         .ppl-root button{height:28px;padding:3px 9px;cursor:pointer}
         .ppl-root button:hover{background:#303030;border-color:#777}
-        .ppl-list{width:100%;padding:3px;flex:none;display:flex;flex-direction:column;gap:2px;overflow:hidden;border:1px solid #555;border-radius:4px;background:#202020}
-        .ppl-profile-row{box-sizing:border-box;width:100%;height:23px;display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;padding:0 6px;border:1px solid transparent;border-radius:3px;cursor:grab;user-select:none}
+        .ppl-list{box-sizing:border-box;width:100%;padding:3px;flex:none;display:flex;flex-direction:column;gap:2px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;border:1px solid #555;border-radius:4px;background:#202020}
+        .ppl-profile-row{box-sizing:border-box;width:100%;height:23px;flex-shrink:0;display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;padding:0 6px;border:1px solid transparent;border-radius:3px;cursor:grab;user-select:none}
+        .ppl-profile-row>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .ppl-profile-row:hover{background:#303030}
         .ppl-profile-row.selected{background:#31577a;border-color:#5f8fb7;color:#fff}
+        .ppl-profile-row.editing{box-shadow:inset 3px 0 #9bcfff}
         .ppl-profile-row.drag-over{border-color:#d0b46a}
         .ppl-drag-handle{color:#999;font-family:monospace}
         .ppl-prompt{width:100%;min-height:220px;flex:1;padding:8px;resize:none;line-height:1.4}
@@ -229,6 +265,67 @@ function install(node) {
         status.classList.toggle("error", error);
     };
     const selected = () => state.presets.find(item => item.id === state.selected_id) || state.presets[0];
+    const visiblePresets = () => state.presets.filter(item => categoryOf(item) === state.active_category_id);
+    const activeCategory = () => state.categories.find(category => category.id === state.active_category_id);
+    let selectedIds = new Set([state.selected_id]);
+    let selectionAnchor = state.selected_id;
+    const dragOwner = uid();
+    const dragType = "application/x-prompt-preset-library";
+    const resetSelection = () => { selectedIds = new Set([state.selected_id]); selectionAnchor = state.selected_id; };
+    const selectedProfiles = () => visiblePresets().filter(item => selectedIds.has(item.id));
+    const draggedIds = event => {
+        try {
+            const payload = JSON.parse(event.dataTransfer.getData(dragType));
+            return payload.owner === dragOwner && Array.isArray(payload.ids)
+                ? payload.ids.filter(id => visiblePresets().some(item => item.id === id)) : [];
+        } catch { return []; }
+    };
+    const rememberSelection = () => { activeCategory().selected_id = state.selected_id; };
+    const newProfile = (categoryId, name = "Preset 1") => ({ id: uid(), name, prompt: "", pair_enabled: false, prompt_2: "", category_id: categoryId });
+    const ensureCategoryProfile = id => {
+        if (!state.presets.some(item => categoryOf(item) === id)) state.presets.push(newProfile(id));
+    };
+    const switchCategory = id => {
+        rememberSelection();
+        state.active_category_id = id;
+        const items = visiblePresets();
+        state.selected_id = items.find(item => item.id === activeCategory().selected_id)?.id || items[0].id;
+        resetSelection();
+        renderedList = null;
+        sync(); render();
+    };
+    const moveProfiles = (ids, targetId) => {
+        if (!state.categories.some(category => category.id === targetId)) return;
+        const moving = state.presets.filter(item => ids.includes(item.id) && categoryOf(item) !== targetId);
+        if (!moving.length) return;
+        for (const item of moving) item.category_id = targetId;
+        ensureCategoryProfile(state.active_category_id);
+        if (!visiblePresets().some(item => item.id === state.selected_id)) state.selected_id = visiblePresets()[0].id;
+        rememberSelection();
+        resetSelection();
+        sync(); render(); setStatus(`${moving.length}개 프리셋 이동 완료.`);
+    };
+    const duplicateSelected = () => {
+        const copies = selectedProfiles().map(item => ({ ...structuredClone(item), id: uid(), name: `${item.name} Copy` }));
+        if (!copies.length) return;
+        state.presets.push(...copies);
+        state.selected_id = copies[copies.length - 1].id;
+        selectedIds = new Set(copies.map(item => item.id));
+        selectionAnchor = copies[0].id;
+        rememberSelection();
+        sync(); render(); setStatus(`${copies.length}개 프리셋 복제 완료.`);
+    };
+    const deleteSelected = () => {
+        const items = selectedProfiles();
+        if (!items.length) return;
+        const index = visiblePresets().findIndex(item => selectedIds.has(item.id));
+        state.presets = state.presets.filter(item => !items.includes(item));
+        ensureCategoryProfile(state.active_category_id);
+        const remaining = visiblePresets();
+        state.selected_id = remaining[Math.min(Math.max(0, index), remaining.length - 1)].id;
+        rememberSelection(); resetSelection();
+        sync(); render(); setStatus(`${items.length}개 프리셋 삭제 완료.`);
+    };
     let loraNames = [];
     let loraRequest;
     let lorasLoaded = false;
@@ -269,24 +366,86 @@ function install(node) {
         return element;
     };
 
+    let renderedList;
     const render = () => {
+        const scrollTop = renderedList?.scrollTop || 0;
         root.replaceChildren();
         refreshChoices = [];
         const current = selected();
+        const visible = visiblePresets();
+        selectedIds = new Set([...selectedIds].filter(id => visible.some(item => item.id === id)));
+        if (!selectedIds.size) resetSelection();
+        const categoryAdd = stop(document.createElement("div"));
+        categoryAdd.className = "ppl-category-add";
+        const categoryName = document.createElement("input");
+        categoryName.placeholder = "새 카테고리 이름";
+        const addCategory = () => {
+            const name = categoryName.value.trim();
+            if (!name) return setStatus("카테고리 이름을 입력하세요.", true);
+            if (state.categories.some(category => category.name === name)) return setStatus("같은 이름의 카테고리가 있습니다.", true);
+            const category = { id: uid(), name, selected_id: "" };
+            state.categories.push(category);
+            state.presets.push(newProfile(category.id));
+            switchCategory(category.id);
+        };
+        categoryName.onkeydown = event => { if (event.key === "Enter") { event.preventDefault(); addCategory(); } };
+        categoryAdd.append(categoryName, button("+ 카테고리", "Add category", addCategory));
+        const tabs = stop(document.createElement("div"));
+        tabs.className = "ppl-categories";
+        tabs.addEventListener("wheel", event => event.stopPropagation(), { passive: true });
+        for (const category of state.categories) {
+            const tab = button(category.name, `Open category: ${category.name}`, () => switchCategory(category.id));
+            tab.className = `ppl-category-tab${category.id === state.active_category_id ? " active" : ""}`;
+            tab.dataset.categoryId = category.id;
+            tab.ondragover = event => {
+                event.preventDefault(); event.stopPropagation();
+                event.dataTransfer.dropEffect = "move";
+                tab.classList.add("drag-over");
+            };
+            tab.ondragleave = () => tab.classList.remove("drag-over");
+            tab.ondrop = event => {
+                event.preventDefault(); event.stopPropagation();
+                tab.classList.remove("drag-over");
+                moveProfiles(draggedIds(event), category.id);
+            };
+            tabs.append(tab);
+        }
+        root.append(categoryAdd, tabs);
 
         const listLabel = document.createElement("div");
         listLabel.className = "ppl-label";
-        listLabel.textContent = `Profiles ${state.presets.indexOf(current) + 1}/${state.presets.length}`;
+        listLabel.textContent = `${activeCategory().name} · Profiles ${visible.indexOf(current) + 1}/${visible.length} · ${selectedIds.size}개 선택`;
         const list = stop(document.createElement("div"));
         list.className = "ppl-list";
-        list.style.height = `${Math.max(34, state.presets.length * 25 + 8)}px`;
-        state.presets.forEach(item => {
+        list.tabIndex = 0;
+        list.title = "Shift+클릭: 범위 선택 · Ctrl/⌘+클릭: 다중 선택 · Ctrl/⌘+A: 전체 선택 · 카테고리로 드래그: 이동";
+        list.onkeydown = event => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+                event.preventDefault(); event.stopPropagation();
+                selectedIds = new Set(visible.map(item => item.id)); render();
+                renderedList.focus?.({ preventScroll: true });
+            } else if (event.key === "Delete") {
+                event.preventDefault(); event.stopPropagation(); deleteSelected();
+                renderedList.focus?.({ preventScroll: true });
+            }
+        };
+        const autoScroll = event => {
+            const rect = list.getBoundingClientRect();
+            if (event.clientY < rect.top + 25) list.scrollTop -= 18;
+            else if (event.clientY > rect.bottom - 25) list.scrollTop += 18;
+        };
+        list.ondragover = event => { event.preventDefault(); event.stopPropagation(); autoScroll(event); };
+        list.style.height = `${listHeight()}px`;
+        list.addEventListener("wheel", event => event.stopPropagation(), { passive: true });
+        visible.forEach(item => {
             const row = document.createElement("div");
             row.className = "ppl-profile-row";
-            row.classList.toggle("selected", item.id === current.id);
+            row.classList.toggle("selected", selectedIds.has(item.id));
+            row.classList.toggle("editing", item.id === current.id);
+            row.dataset.selected = String(selectedIds.has(item.id));
             row.draggable = true;
             row.dataset.id = item.id;
-            row.title = "Drag to reorder";
+            row.title = "Shift+클릭: 범위 선택 · Ctrl/⌘+클릭: 다중 선택 · 드래그: 정렬/카테고리 이동";
             const handle = document.createElement("span");
             handle.className = "ppl-drag-handle";
             handle.textContent = "[=]";
@@ -295,32 +454,60 @@ function install(node) {
             row.append(handle, label);
             row.onclick = event => {
                 event.stopPropagation();
-                state.selected_id = item.id;
+                const additive = event.ctrlKey || event.metaKey;
+                if (event.shiftKey) {
+                    const anchor = Math.max(0, visible.findIndex(preset => preset.id === selectionAnchor));
+                    const target = visible.indexOf(item);
+                    if (!additive) selectedIds.clear();
+                    visible.slice(Math.min(anchor, target), Math.max(anchor, target) + 1).forEach(preset => selectedIds.add(preset.id));
+                } else if (additive) {
+                    if (selectedIds.has(item.id) && selectedIds.size > 1) selectedIds.delete(item.id);
+                    else selectedIds.add(item.id);
+                    selectionAnchor = item.id;
+                } else {
+                    selectedIds = new Set([item.id]);
+                    selectionAnchor = item.id;
+                }
+                state.selected_id = selectedIds.has(item.id) ? item.id : selectedProfiles()[0].id;
+                rememberSelection();
                 sync();
                 render();
+                renderedList.focus?.({ preventScroll: true });
             };
             row.ondragstart = event => {
                 event.stopPropagation();
+                if (!selectedIds.has(item.id)) {
+                    state.selected_id = item.id; resetSelection(); rememberSelection(); sync();
+                    for (const child of list.children) {
+                        child.dataset.selected = String(selectedIds.has(child.dataset.id));
+                        child.classList.toggle("selected", selectedIds.has(child.dataset.id));
+                        child.classList.toggle("editing", child.dataset.id === state.selected_id);
+                    }
+                }
                 event.dataTransfer.effectAllowed = "move";
                 event.dataTransfer.setData("text/plain", item.id);
+                event.dataTransfer.setData(dragType, JSON.stringify({ owner: dragOwner, ids: selectedProfiles().map(preset => preset.id) }));
             };
             row.ondragover = event => {
                 event.preventDefault();
                 event.stopPropagation();
                 event.dataTransfer.dropEffect = "move";
                 row.classList.add("drag-over");
+                autoScroll(event);
             };
             row.ondragleave = () => row.classList.remove("drag-over");
             row.ondrop = event => {
                 event.preventDefault();
                 event.stopPropagation();
                 row.classList.remove("drag-over");
-                const sourceId = event.dataTransfer.getData("text/plain");
-                const from = state.presets.findIndex(preset => preset.id === sourceId);
-                const to = state.presets.findIndex(preset => preset.id === item.id);
-                if (from < 0 || to < 0 || from === to) return;
-                const [moved] = state.presets.splice(from, 1);
-                state.presets.splice(to, 0, moved);
+                const ids = draggedIds(event);
+                if (!ids.length || ids.includes(item.id)) return;
+                const moving = state.presets.filter(preset => ids.includes(preset.id));
+                const from = state.presets.indexOf(moving[0]);
+                const to = state.presets.indexOf(item);
+                state.presets = state.presets.filter(preset => !ids.includes(preset.id));
+                const insertAt = state.presets.indexOf(item) + (from < to ? 1 : 0);
+                state.presets.splice(insertAt, 0, ...moving);
                 sync();
                 render();
                 setStatus("Profile order updated.");
@@ -328,6 +515,16 @@ function install(node) {
             list.append(row);
         });
         root.append(listLabel, list);
+        renderedList = list;
+        list.scrollTop = scrollTop;
+        // Keep newly added/duplicated profiles visible without scrolling the canvas.
+        const selectedRow = list.children[visible.indexOf(current)];
+        if (selectedRow && list.clientHeight > 0) {
+            const top = selectedRow.offsetTop - list.children[0].offsetTop;
+            const bottom = top + selectedRow.offsetHeight;
+            if (top < list.scrollTop) list.scrollTop = top;
+            else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+        }
 
         const toolbar = document.createElement("div");
         toolbar.className = "ppl-toolbar";
@@ -335,30 +532,33 @@ function install(node) {
             button("+ Add", "Add an empty profile", () => {
                 const item = {
                     id: uid(),
-                    name: `Preset ${state.presets.length + 1}`,
+                    name: `Preset ${visible.length + 1}`,
                     prompt: "",
                     pair_enabled: false,
                     prompt_2: "",
+                    category_id: state.active_category_id,
                 };
                 state.presets.push(item);
                 state.selected_id = item.id;
+                resetSelection(); rememberSelection();
                 sync(); render(); setStatus("Profile added.");
             }),
-            button("Duplicate", "Duplicate the selected profile", () => {
-                const item = { ...structuredClone(current), id: uid(), name: `${current.name} Copy` };
-                state.presets.push(item);
-                state.selected_id = item.id;
-                sync(); render(); setStatus("Profile duplicated.");
-            }),
-            button("Delete", "Delete the selected profile", () => {
-                if (state.presets.length <= 1) return setStatus("At least one profile is required.", true);
-                const index = state.presets.indexOf(current);
-                state.presets.splice(index, 1);
-                state.selected_id = state.presets[Math.min(index, state.presets.length - 1)].id;
-                sync(); render(); setStatus("Profile deleted.");
-            }),
+            button("Duplicate", "Duplicate the selected profile", duplicateSelected),
+            button("Delete", "Delete the selected profile", deleteSelected),
         );
         root.append(toolbar);
+        const moveCategory = stop(document.createElement("select"));
+        moveCategory.className = "ppl-move-category";
+        moveCategory.title = "Move selected profile to category";
+        for (const category of state.categories) {
+            const option = document.createElement("option");
+            option.value = category.id;
+            option.textContent = category.id === state.active_category_id ? `카테고리 이동… (${category.name})` : category.name;
+            moveCategory.append(option);
+        }
+        moveCategory.value = state.active_category_id;
+        moveCategory.onchange = () => moveProfiles(selectedProfiles().map(item => item.id), moveCategory.value);
+        root.append(moveCategory);
 
         const nameLabel = document.createElement("div");
         nameLabel.className = "ppl-label";
@@ -523,8 +723,8 @@ function install(node) {
     };
 
     let domWidget;
-    const listHeight = () => Math.max(34, state.presets.length * 25 + 8);
-    const widgetHeight = () => 486 + listHeight() + (selected().pair_enabled ? 245 : 0) + (selected().lora_enabled ? 35 + (selected().loras?.length || 0) * 230 : 0);
+    const listHeight = () => Math.min(MAX_PROFILE_LIST_HEIGHT, Math.max(34, visiblePresets().length * 25 + 8));
+    const widgetHeight = () => 625 + listHeight() + (selected().pair_enabled ? 245 : 0) + (selected().lora_enabled ? 35 + (selected().loras?.length || 0) * 230 : 0);
     if (node.addDOMWidget) {
         domWidget = node.addDOMWidget("prompt_preset_library_ui", "custom", root, {
             serialize: false,
@@ -563,6 +763,7 @@ function install(node) {
                 stateWidget.value,
             );
         persistState();
+        resetSelection();
         render();
         fit();
     };
